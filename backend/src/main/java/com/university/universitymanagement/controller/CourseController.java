@@ -27,8 +27,16 @@ public class CourseController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY', 'STUDENT')")
-    public ResponseEntity<List<CourseDTO>> getAll() {
-        return ResponseEntity.ok(courseService.getAll());
+    public ResponseEntity<List<CourseDTO>> getVisibleCourses(Principal principal,
+                                                            org.springframework.security.core.Authentication authentication) {
+        return ResponseEntity.ok(courseService.getVisibleCourses(principal.getName(), role(authentication)));
+    }
+
+    private String role(org.springframework.security.core.Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .findFirst()
+                .orElse("");
     }
 
     @GetMapping("/my-courses")

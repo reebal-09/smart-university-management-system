@@ -4,7 +4,9 @@ import com.university.universitymanagement.dto.CourseDTO;
 import com.university.universitymanagement.entity.Course;
 import com.university.universitymanagement.entity.Faculty;
 import com.university.universitymanagement.repository.CourseRepository;
+import com.university.universitymanagement.repository.EnrollmentRepository;
 import com.university.universitymanagement.repository.FacultyRepository;
+import com.university.universitymanagement.repository.StudentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +19,8 @@ public class CourseService {
 
     private final CourseRepository courseRepository;
     private final FacultyRepository facultyRepository;
+    private final StudentRepository studentRepository;
+    private final EnrollmentRepository enrollmentRepository;
     private final AuditLogService auditLogService;
 
     public CourseDTO create(CourseDTO dto) {
@@ -38,6 +42,19 @@ public class CourseService {
         return courseRepository.findAll()
                 .stream().map(this::mapToDTO)
                 .collect(Collectors.toList());
+    }
+
+    public List<CourseDTO> getVisibleCourses(String email, String authority) {
+        if ("ROLE_ADMIN".equals(authority)) {
+            return getAll();
+        }
+        if ("ROLE_FACULTY".equals(authority)) {
+            return getByFacultyEmail(email);
+        }
+        if ("ROLE_STUDENT".equals(authority)) {
+            return getByStudentEmail(email);
+        }
+        throw new RuntimeException("Unauthorized course access");
     }
 
     public CourseDTO getById(Long id) {
@@ -82,6 +99,17 @@ public class CourseService {
                 .orElseThrow(() -> new RuntimeException("Faculty profile not found"));
         return courseRepository.findByFacultyId(faculty.getId())
                 .stream().map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+
+    public List<CourseDTO> getByStudentEmail(String studentEmail) {
+        var student = studentRepository.findByUserEmail(studentEmail)
+                .orElseThrow(() -> new RuntimeException("Student profile not found"));
+        return enrollmentRepository.findByStudentId(student.getId())
+                .stream()
+                .map(enrollment -> enrollment.getCourse())
+                .distinct()
+                .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
