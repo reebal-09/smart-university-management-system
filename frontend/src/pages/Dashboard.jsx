@@ -1,315 +1,186 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDashboardStats } from '../api/dashboard';
-import { getRole, getEmail, clearAuth, isAdmin, isFaculty, isStudent } from '../utils/auth';
+import { getEmail, getRole, isAdmin, isFaculty, isStudent } from '../utils/auth';
 
-const value = (input, fallback = 0) => input ?? fallback;
+const safe = (value, fallback = 0) => value ?? fallback;
 
-const Dashboard = () => {
-    const navigate = useNavigate();
-    const role = getRole();
-    const email = getEmail();
-    const [stats, setStats] = useState(null);
-    const [statsError, setStatsError] = useState('');
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+const monthPoints = [
+  { month: 'Jan', value: 4000, faculty: 3100 },
+  { month: 'Feb', value: 3000, faculty: 2400 },
+  { month: 'Mar', value: 2000, faculty: 9800 },
+  { month: 'Apr', value: 2780, faculty: 3900 },
+  { month: 'May', value: 1890, faculty: 4800 },
+  { month: 'Jun', value: 2390, faculty: 3800 },
+  { month: 'Jul', value: 3490, faculty: 4300 },
+];
 
-    useEffect(() => {
-        getDashboardStats()
-            .then((res) => setStats(res.data))
-            .catch((err) => {
-                console.error(err);
-                setStatsError('Dashboard stats could not be loaded. Check backend and login token.');
-            });
-    }, []);
-
-    const handleLogout = () => {
-        clearAuth();
-        navigate('/login');
-    };
-
-    const roleInfo = useMemo(() => {
-        if (isAdmin()) {
-            return {
-                label: 'ADMIN',
-                title: 'Admin Dashboard',
-                welcome: 'Control center',
-                subtitle: 'Manage students, faculty, courses, enrollments, analytics, security logs, and university operations.',
-                avatarName: 'Admin User',
-                roleIcon: '🛡️',
-                accent: 'admin'
-            };
-        }
-        if (isFaculty()) {
-            return {
-                label: 'FACULTY',
-                title: 'Faculty Dashboard',
-                welcome: 'Welcome back,',
-                subtitle: 'Track your assigned courses, mark attendance, grade students, review submissions, and monitor progress.',
-                avatarName: 'Faculty Member',
-                roleIcon: '👨‍🏫',
-                accent: 'faculty'
-            };
-        }
-        return {
-            label: 'STUDENT',
-            title: 'Student Dashboard',
-            welcome: 'Welcome back,',
-            subtitle: 'Track your academics, stay on top of your goals, and get AI-powered guidance.',
-            avatarName: 'Student One',
-            roleIcon: '🎓',
-            accent: 'student'
-        };
-    }, []);
-
-    const sidebarItems = useMemo(() => {
-        if (isAdmin()) {
-            return [
-                { icon: '⌂', label: 'Dashboard', path: '/dashboard', show: true, active: true },
-                { icon: '👨‍🎓', label: 'Students', path: '/students', show: true },
-                { icon: '👨‍🏫', label: 'Faculty', path: '/faculty', show: true },
-                { icon: '📖', label: 'Courses', path: '/courses', show: true },
-                { icon: '🎓', label: 'Enrollments', path: '/enrollments', show: true },
-                { icon: '☑', label: 'Attendance', path: '/attendance', show: true },
-                { icon: '▥', label: 'Grades', path: '/grades', show: true },
-                { icon: '▤', label: 'Assignments', path: '/assignments', show: true },
-                { icon: '🤖', label: 'AI Advisor', path: '/ai-performance', show: true },
-                { icon: '🧾', label: 'Audit Logs', path: '/audit-logs', show: true }
-            ];
-        }
-
-        return [
-            { icon: '⌂', label: 'Dashboard', path: '/dashboard', show: true, active: true },
-            { icon: '👤', label: isFaculty() ? 'My Profile' : 'My Profile', path: isFaculty() ? '/faculty' : '/students', show: true },
-            { icon: '📖', label: 'Courses', path: '/courses', show: true },
-            { icon: '🎓', label: 'Enrollments', path: '/enrollments', show: true },
-            { icon: '☑', label: 'Attendance', path: '/attendance', show: true },
-            { icon: '▥', label: 'Grades', path: '/grades', show: true },
-            { icon: '▤', label: 'Assignments', path: '/assignments', show: true },
-            { icon: '🤖', label: 'AI Advisor', path: '/ai-performance', show: true }
-        ];
-    }, []);
-
-    const topStats = useMemo(() => {
-        if (!stats) return [];
-        if (isAdmin()) {
-            return [
-                { icon: '👨‍🎓', label: 'Students', value: value(stats.totalStudents), hint: 'Registered records', tone: 'purple' },
-                { icon: '👨‍🏫', label: 'Faculty', value: value(stats.totalFaculty), hint: 'Active faculty', tone: 'green' },
-                { icon: '📚', label: 'Courses', value: value(stats.totalCourses), hint: 'Available courses', tone: 'blue' },
-                { icon: '⚠️', label: 'High Risk', value: value(stats.highRiskStudents), hint: 'AI flagged students', tone: 'orange' }
-            ];
-        }
-        if (isFaculty()) {
-            return [
-                { icon: '📚', label: 'My Courses', value: value(stats.myCourses || stats.totalCourses), hint: 'Assigned courses', tone: 'purple' },
-                { icon: '☑', label: 'Attendance', value: `${value(stats.averageAttendancePercentage)}%`, hint: 'Visible role data', tone: 'green' },
-                { icon: '▥', label: 'Average Marks', value: value(stats.averageMarks), hint: 'Course average', tone: 'blue' },
-                { icon: '⏳', label: 'Pending Grading', value: value(stats.pendingSubmissions), hint: 'Needs review', tone: 'orange' }
-            ];
-        }
-        return [
-            { icon: '📚', label: 'My Courses', value: value(stats.myEnrollments || stats.totalCourses), hint: 'Active courses', tone: 'purple' },
-            { icon: '☑', label: 'Attendance', value: `${value(stats.averageAttendancePercentage)}%`, hint: 'This semester', tone: 'green' },
-            { icon: '▥', label: 'Average Marks', value: value(stats.averageMarks), hint: 'Overall average', tone: 'blue' },
-            { icon: '⏳', label: 'Pending Work', value: value(stats.pendingAssignments), hint: 'Due soon', tone: 'orange' }
-        ];
-    }, [stats]);
-
-    const quickActions = useMemo(() => {
-        const common = [
-            {
-                icon: '📚',
-                title: isStudent() ? 'My Courses' : 'Courses',
-                description: isAdmin() ? 'Create and assign courses.' : 'View courses and details.',
-                button: isAdmin() ? 'Manage Courses' : 'View Courses',
-                path: '/courses',
-                tone: 'purple'
-            },
-            {
-                icon: '☑',
-                title: 'Attendance',
-                description: isStudent() ? 'Check your attendance and history.' : 'Mark and review attendance.',
-                button: isStudent() ? 'View Attendance' : 'Open Attendance',
-                path: '/attendance',
-                tone: 'green'
-            },
-            {
-                icon: '▥',
-                title: 'Grades',
-                description: isStudent() ? 'Explore your grades and performance.' : 'Add and review grades.',
-                button: isStudent() ? 'View Grades' : 'Open Grades',
-                path: '/grades',
-                tone: 'blue'
-            },
-            {
-                icon: '▤',
-                title: 'Assignments',
-                description: isStudent() ? 'View assignments and submission status.' : 'Create assignments and check submissions.',
-                button: isStudent() ? 'View Assignments' : 'Open Assignments',
-                path: '/assignments',
-                tone: 'orange'
-            }
-        ];
-
-        if (isAdmin()) {
-            return [
-                { icon: '👨‍🎓', title: 'Students', description: 'Create, edit, and manage student records.', button: 'Manage Students', path: '/students', tone: 'purple' },
-                { icon: '👨‍🏫', title: 'Faculty', description: 'Manage faculty profiles and accounts.', button: 'Manage Faculty', path: '/faculty', tone: 'green' },
-                common[0],
-                { icon: '🎓', title: 'Enrollments', description: 'Assign students to courses and manage enrollment status.', button: 'Manage Enrollments', path: '/enrollments', tone: 'orange' },
-                { icon: '☑', title: 'Attendance', description: 'Review attendance across courses.', button: 'Open Attendance', path: '/attendance', tone: 'green' },
-                { icon: '🧾', title: 'Audit Logs', description: 'Review system activity and security events.', button: 'View Logs', path: '/audit-logs', tone: 'blue' }
-            ];
-        }
-        return common;
-    }, []);
-
-    const miniItems = useMemo(() => {
-        if (!stats) return [];
-        return [
-            { label: 'Enrollments', value: value(stats.totalEnrollments || stats.myEnrollments), path: '/enrollments' },
-            { label: 'Assignments', value: value(stats.totalAssignments), path: '/assignments' },
-            { label: 'Submissions', value: value(stats.totalSubmissions), path: '/assignments' },
-            { label: 'AI risk', value: stats.highRiskStudents ? `${stats.highRiskStudents} flagged` : 'Normal', path: '/ai-performance' }
-        ];
-    }, [stats]);
-
-    return (
-        <main className={`cosmic-shell cosmic-${roleInfo.accent} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-            <aside className="cosmic-sidebar" aria-label="University navigation">
-                <button
-                    type="button"
-                    className="cosmic-menu-btn"
-                    onClick={() => setSidebarCollapsed((current) => !current)}
-                    aria-label="Toggle sidebar"
-                >
-                    <span />
-                    <span />
-                    <span />
-                </button>
-
-                <div className="cosmic-brand" onClick={() => navigate('/dashboard')} role="button" tabIndex={0}>
-                    <div className="cosmic-logo">📘</div>
-                    <div className="cosmic-brand-text">
-                        <strong>UniVerse</strong>
-                        <small>Management System</small>
-                    </div>
-                </div>
-
-                <nav className="cosmic-nav">
-                    {sidebarItems.filter((item) => item.show).map((item) => (
-                        <button
-                            type="button"
-                            key={item.label}
-                            className={`cosmic-nav-item ${item.active ? 'active' : ''}`}
-                            onClick={() => navigate(item.path)}
-                            title={item.label}
-                        >
-                            <span className="cosmic-nav-icon">{item.icon}</span>
-                            <span className="cosmic-nav-label">{item.label}</span>
-                        </button>
-                    ))}
-                </nav>
-
-                <button type="button" className="cosmic-profile-mini" onClick={() => navigate(isFaculty() ? '/faculty' : '/students')}>
-                    <span className="cosmic-avatar">{roleInfo.roleIcon}</span>
-                    <span className="cosmic-profile-text">
-                        <strong>{roleInfo.avatarName}</strong>
-                        <small>{email}</small>
-                    </span>
-                    <b>›</b>
-                </button>
-            </aside>
-
-            <section className="cosmic-content page-enter">
-                <header className="cosmic-hero-panel">
-                    <div className="cosmic-hero-copy">
-                        <span className="cosmic-role-badge">{roleInfo.roleIcon} {roleInfo.label}</span>
-                        <p className="cosmic-welcome">{roleInfo.welcome}</p>
-                        <h1>{roleInfo.title}</h1>
-                        <p className="cosmic-subtitle">{roleInfo.subtitle}</p>
-                    </div>
-                    <div className="cosmic-account-card">
-                        <span className="cosmic-mail">✉</span>
-                        <strong>{email}</strong>
-                        <button type="button" className="cosmic-logout" onClick={handleLogout}>Logout</button>
-                    </div>
-                </header>
-
-                {statsError && <div className="alert alert-danger clean-alert mt-3">{statsError}</div>}
-                {!stats && !statsError && <div className="cosmic-loading-card">Loading dashboard stats...</div>}
-
-                {stats && (
-                    <>
-                        <section className="cosmic-stat-grid" aria-label="Important stats">
-                            {topStats.map((item) => (
-                                <article className={`cosmic-stat-card tone-${item.tone}`} key={item.label}>
-                                    <span className="cosmic-stat-icon">{item.icon}</span>
-                                    <div>
-                                        <small>{item.label}</small>
-                                        <strong>{item.value}</strong>
-                                        <p>{item.hint}</p>
-                                    </div>
-                                </article>
-                            ))}
-                        </section>
-
-                        <section className="cosmic-section-heading">
-                            <div>
-                                <h2>Quick Actions</h2>
-                                <p>Access your most important academic tools.</p>
-                            </div>
-                        </section>
-
-                        <section className="cosmic-action-grid">
-                            {quickActions.map((action) => (
-                                <article className={`cosmic-action-card tone-${action.tone}`} key={action.title}>
-                                    <span className="cosmic-action-icon">{action.icon}</span>
-                                    <h3>{action.title}</h3>
-                                    <p>{action.description}</p>
-                                    <button type="button" onClick={() => navigate(action.path)}>
-                                        {action.button}
-                                        <span>→</span>
-                                    </button>
-                                </article>
-                            ))}
-                        </section>
-
-                        <section className="cosmic-bottom-row">
-                            <article className="cosmic-deadline-panel">
-                                <div className="cosmic-panel-title">
-                                    <span>📅</span>
-                                    <div>
-                                        <h3>{isAdmin() ? 'System Snapshot' : isFaculty() ? 'Teaching Snapshot' : 'Upcoming Deadlines'}</h3>
-                                        <p>{isStudent() ? 'Stay ahead of your schedule.' : 'Keep your workspace under control.'}</p>
-                                    </div>
-                                    <button type="button" onClick={() => navigate('/assignments')}>View all ›</button>
-                                </div>
-                                <div className="cosmic-deadline-item">
-                                    <span className="cosmic-dot" />
-                                    <strong>{isStudent() ? 'Pending assignment work' : 'Assignments and submissions'}</strong>
-                                    <small>{value(stats.pendingAssignments ?? stats.pendingSubmissions)} pending</small>
-                                    <em>{stats.highRiskStudents ? `${stats.highRiskStudents} risk flags` : 'Normal'}</em>
-                                </div>
-                            </article>
-
-                            <article className="cosmic-mini-panel">
-                                <h3>Module Overview</h3>
-                                <div className="cosmic-mini-grid">
-                                    {miniItems.map((item) => (
-                                        <button type="button" key={item.label} onClick={() => navigate(item.path)}>
-                                            <small>{item.label}</small>
-                                            <strong>{item.value}</strong>
-                                        </button>
-                                    ))}
-                                </div>
-                            </article>
-                        </section>
-                    </>
-                )}
-            </section>
-        </main>
-    );
+const getGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
 };
 
-export default Dashboard;
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const [hoverPoint, setHoverPoint] = useState(null);
+  const role = getRole();
+  const email = getEmail();
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getDashboardStats()
+      .then((res) => setStats(res.data))
+      .catch(() => setError('Dashboard stats could not be loaded. Check backend and login token.'));
+  }, []);
+
+  const name = useMemo(() => {
+    if (isAdmin()) return 'Alex Admin';
+    if (isFaculty()) return 'Faculty Member';
+    return 'Student User';
+  }, []);
+
+  const cards = useMemo(() => {
+    if (!stats) return [];
+    if (isAdmin()) {
+      return [
+        { title: 'Total Students', value: safe(stats.totalStudents), icon: '◉', trend: '+4.5% from last month' },
+        { title: 'Total Faculty', value: safe(stats.totalFaculty), icon: '◇', trend: '+1.2% from last month' },
+        { title: 'Total Courses', value: safe(stats.totalCourses), icon: '▣', trend: '0% from last month' },
+        { title: 'Active Enrollments', value: safe(stats.totalEnrollments), icon: '◎', trend: '+8.4% from last month' },
+      ];
+    }
+    if (isFaculty()) {
+      return [
+        { title: 'Active Courses', value: safe(stats.myCourses || stats.totalCourses), icon: '▣', trend: 'Assigned to you' },
+        { title: 'Students Visible', value: safe(stats.totalStudents), icon: '◉', trend: 'Course based' },
+        { title: 'Average Attendance', value: `${safe(stats.averageAttendancePercentage)}%`, icon: '✓', trend: 'Current scope' },
+        { title: 'Pending Reviews', value: safe(stats.pendingSubmissions), icon: '▤', trend: 'Assignments' },
+      ];
+    }
+    return [
+      { title: 'My Courses', value: safe(stats.myEnrollments || stats.totalCourses), icon: '▣', trend: 'Enrolled courses' },
+      { title: 'Attendance', value: `${safe(stats.averageAttendancePercentage)}%`, icon: '✓', trend: 'Current semester' },
+      { title: 'Average Marks', value: safe(stats.averageMarks), icon: '★', trend: 'Grade records' },
+      { title: 'Pending Work', value: safe(stats.pendingAssignments), icon: '▤', trend: 'Assignments due' },
+    ];
+  }, [stats]);
+
+  const activity = [
+    'New student enrollment completed',
+    'Course material updated',
+    'Grades posted for a course',
+    'Attendance record updated',
+    'AI advisor refreshed risk reports',
+  ];
+
+  return (
+    <div className="figma-dashboard">
+      <section className="welcome-banner">
+        <h1>{getGreeting()}, <span>{name}</span></h1>
+        <p>Welcome to your {role} dashboard. Here's what's happening today.</p>
+        {email && <small>Signed in as {email}</small>}
+      </section>
+
+      {error && <div className="figma-alert danger">{error}</div>}
+      {!stats && !error && <div className="figma-panel">Loading dashboard stats...</div>}
+
+      {stats && (
+        <>
+          <section className="figma-stats-grid">
+            {cards.map((card) => (
+              <article className="figma-stat-card" key={card.title}>
+                <span className="stat-watermark">{card.icon}</span>
+                <p>{card.title}</p>
+                <strong>{card.value}</strong>
+                <small>{card.trend}</small>
+              </article>
+            ))}
+          </section>
+
+          <section className="figma-dashboard-grid">
+            <article className="figma-panel growth-card">
+              <h3>⌁ University Growth Activity</h3>
+              <div className="fake-chart" role="img" aria-label="University growth chart" onMouseLeave={() => setHoverPoint(null)}>
+                <svg viewBox="0 0 760 320">
+                  <defs>
+                    <linearGradient id="figmaArea" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0" stopColor="#7c3aed" stopOpacity="0.55" />
+                      <stop offset="1" stopColor="#7c3aed" stopOpacity="0.03" />
+                    </linearGradient>
+                  </defs>
+                  {[0, 2500, 5000, 7500, 10000].map((tick, idx) => {
+                    const y = 290 - idx * 62;
+                    return (
+                      <g key={tick}>
+                        <line x1="70" x2="720" y1={y} y2={y} className="chart-grid" />
+                        <text x="52" y={y + 5} className="chart-label" textAnchor="end">{tick}</text>
+                      </g>
+                    );
+                  })}
+                  <polygon className="chart-area" points="70,165 165,195 260,230 355,205 450,235 555,218 720,178 720,290 70,290" />
+                  <polyline className="chart-line" points="70,165 165,195 260,230 355,205 450,235 555,218 720,178" />
+                  {monthPoints.map((item, index) => {
+                    const x = 70 + index * 108;
+                    const y = 165 + [0, 30, 65, 40, 70, 53, 13][index];
+                    return (
+                      <g key={item.month} onMouseEnter={() => setHoverPoint({ ...item, x, y })}>
+                        <line x1={x} x2={x} y1="70" y2="290" className="chart-hover-line" />
+                        <circle cx={x} cy={y} r="7" className="chart-dot" />
+                        <circle cx={x} cy={y} r="22" className="chart-hit-area" />
+                        <text x={x} y="310" className="chart-label" textAnchor="middle">{item.month}</text>
+                      </g>
+                    );
+                  })}
+                  {hoverPoint && (
+                    <g className="chart-tooltip">
+                      <rect x={Math.min(hoverPoint.x + 14, 598)} y={Math.max(hoverPoint.y - 80, 24)} width="148" height="76" rx="10" />
+                      <text x={Math.min(hoverPoint.x + 30, 614)} y={Math.max(hoverPoint.y - 50, 54)} className="tooltip-title">{hoverPoint.month}</text>
+                      <text x={Math.min(hoverPoint.x + 30, 614)} y={Math.max(hoverPoint.y - 28, 76)}>students : {hoverPoint.value}</text>
+                      <text x={Math.min(hoverPoint.x + 30, 614)} y={Math.max(hoverPoint.y - 8, 96)}>faculty : {hoverPoint.faculty}</text>
+                    </g>
+                  )}
+                </svg>
+              </div>
+            </article>
+
+            <aside className="figma-panel activity-card">
+              <h3>Recent Activity</h3>
+              <div className="activity-list">
+                {activity.map((item, index) => (
+                  <div className="activity-item" key={item}>
+                    <span />
+                    <div>
+                      <p>{item}</p>
+                      <small>{index === 0 ? '10 mins ago' : `${index} hour${index > 1 ? 's' : ''} ago`}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </aside>
+          </section>
+
+          <section className="figma-module-grid">
+            {[
+              ['Students', '/students', '◉'],
+              ['Faculty', '/faculty', '◇'],
+              ['Courses', '/courses', '▣'],
+              ['Attendance', '/attendance', '✓'],
+              ['Grades', '/grades', '★'],
+              ['Assignments', '/assignments', '▤'],
+              ['AI Advisor', '/ai-performance', '✦'],
+            ].filter(([label]) => !(isStudent() && label === 'Faculty')).map(([label, path, icon]) => (
+              <button type="button" className="module-card" key={label} onClick={() => navigate(path)}>
+                <span>{icon}</span>
+                <b>{label}</b>
+                <small>Open module</small>
+              </button>
+            ))}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

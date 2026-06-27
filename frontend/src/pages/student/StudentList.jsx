@@ -1,109 +1,112 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllStudents, getMyStudentProfile, deleteStudent } from '../../api/student';
 import { isAdmin, isFaculty, isStudent } from '../../utils/auth';
 
 const StudentList = () => {
-    const [students, setStudents] = useState([]);
-    const [error, setError] = useState('');
-    const navigate = useNavigate();
+  const [students, setStudents] = useState([]);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const navigate = useNavigate();
 
-    useEffect(() => {
-        fetchStudents();
-    }, []);
+  useEffect(() => { fetchStudents(); }, []);
 
-    const fetchStudents = async () => {
-        try {
-            if (isStudent()) {
-                const res = await getMyStudentProfile();
-                setStudents([res.data]);
-            } else {
-                const res = await getAllStudents();
-                setStudents(res.data);
-            }
-        } catch (err) {
-            console.error(err);
-            setError('Unable to fetch student data');
-        }
-    };
+  const fetchStudents = async () => {
+    try {
+      if (isStudent()) {
+        const res = await getMyStudentProfile();
+        setStudents([res.data]);
+      } else {
+        const res = await getAllStudents();
+        setStudents(res.data);
+      }
+    } catch {
+      setError('Unable to fetch student data');
+    }
+  };
 
-    const handleDelete = async (id) => {
-        if (window.confirm('Are you sure?')) {
-            await deleteStudent(id);
-            fetchStudents();
-        }
-    };
+  const filteredStudents = useMemo(() => {
+    const key = search.trim().toLowerCase();
+    if (!key) return students;
+    return students.filter((student) => [
+      student.studentId,
+      student.firstName,
+      student.lastName,
+      student.email,
+      student.program,
+      student.department,
+    ].join(' ').toLowerCase().includes(key));
+  }, [students, search]);
 
-    return (
-        <div className="container page-enter mt-4">
-            <div className="d-flex justify-content-between align-items-center mb-3">
-                <h3>{isStudent() ? '👨‍🎓 My Student Profile' : '👨‍🎓 Students'}</h3>
-                <div>
-                    <button className="btn btn-secondary me-2"
-                            onClick={() => navigate('/dashboard')}>
-                        ← Back
-                    </button>
-                    {isAdmin() && (
-                        <button className="btn btn-primary"
-                                onClick={() => navigate('/students/add')}>
-                            + Add Student
-                        </button>
-                    )}
-                </div>
-            </div>
+  const handleDelete = async (id) => {
+    if (window.confirm('Are you sure?')) {
+      await deleteStudent(id);
+      fetchStudents();
+    }
+  };
 
-            {error && <div className="alert alert-danger">{error}</div>}
-            {isFaculty() && <div className="alert alert-info">Faculty access is view-only for students.</div>}
-            {isStudent() && <div className="alert alert-info">Student access is limited to your own profile.</div>}
-
-            <div className="table-responsive">
-                <table className="table table-bordered table-hover shadow">
-                    <thead className="table-dark">
-                    <tr>
-                        <th>ID</th>
-                        <th>Student ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Program</th>
-                        <th>Semester</th>
-                        {isAdmin() && <th>Actions</th>}
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {students.map((s) => (
-                        <tr key={s.id}>
-                            <td>{s.id}</td>
-                            <td>{s.studentId}</td>
-                            <td>{s.firstName} {s.lastName}</td>
-                            <td>{s.email}</td>
-                            <td>{s.program}</td>
-                            <td>{s.semester}</td>
-                            {isAdmin() && (
-                                <td>
-                                    <button className="btn btn-warning btn-sm me-2"
-                                            onClick={() => navigate(`/students/edit/${s.id}`)}>
-                                        Edit
-                                    </button>
-                                    <button className="btn btn-danger btn-sm"
-                                            onClick={() => handleDelete(s.id)}>
-                                        Delete
-                                    </button>
-                                </td>
-                            )}
-                        </tr>
-                    ))}
-                    {students.length === 0 && (
-                        <tr>
-                            <td colSpan={isAdmin() ? 7 : 6} className="text-center">
-                                No students found
-                            </td>
-                        </tr>
-                    )}
-                    </tbody>
-                </table>
-            </div>
+  return (
+    <div className="figma-page">
+      <div className="figma-page-head">
+        <div>
+          <h2>{isStudent() ? 'My Student Profile' : 'Students Management'}</h2>
+          <p>{isStudent() ? 'View your academic profile' : 'View and manage enrolled students'}</p>
         </div>
-    );
+        {isAdmin() && <button className="figma-primary-btn" onClick={() => navigate('/students/add')}>＋ Add Student</button>}
+      </div>
+
+      {error && <div className="figma-alert danger">{error}</div>}
+      {isFaculty() && <div className="figma-alert info">Faculty access is view-only for students.</div>}
+      {isStudent() && <div className="figma-alert info">Student access is limited to your own profile.</div>}
+
+      <section className="figma-panel">
+        <div className="figma-table-tools">
+          <div className="table-search"><span>⌕</span><input placeholder="Search students..." value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+          <span className="table-chip">{filteredStudents.length} record(s)</span>
+        </div>
+
+        <div className="figma-table-wrap">
+          <table className="figma-table">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Semester</th>
+                <th>Status</th>
+                {isAdmin() && <th>Actions</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {filteredStudents.map((student) => {
+                const initials = `${student.firstName?.[0] || 'S'}${student.lastName?.[0] || ''}`.toUpperCase();
+                return (
+                  <tr key={student.id}>
+                    <td><b>{student.studentId}</b></td>
+                    <td>
+                      <div className="person-cell"><span>{initials}</span><div><strong>{student.firstName} {student.lastName}</strong><small>{student.email}</small></div></div>
+                    </td>
+                    <td>{student.email}</td>
+                    <td>{student.program || student.department || 'Computer Science'}</td>
+                    <td>{student.semester}</td>
+                    <td><span className="status-pill active">Active</span></td>
+                    {isAdmin() && (
+                      <td className="action-cell">
+                        <button onClick={() => navigate(`/students/edit/${student.id}`)}>✎</button>
+                        <button onClick={() => handleDelete(student.id)}>⌫</button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+              {filteredStudents.length === 0 && <tr><td colSpan={isAdmin() ? 7 : 6} className="empty-cell">No students found</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
 };
 
 export default StudentList;
